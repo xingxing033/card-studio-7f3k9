@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head>
+<html lang="zh-CN">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>圣诞手势贺卡</title>
 <!-- 霞鹜文楷（SIL OFL，免费可商用）：国内高速 CDN，Canvas 字体异步加载后在封面重绘处等待 -->
-<link rel="preconnect" href="https://npm.elemecdn.com" crossorigin="">
+<link rel="preconnect" href="https://npm.elemecdn.com" crossorigin>
 <link rel="stylesheet" href="https://npm.elemecdn.com/lxgw-wenkai-webfont@1.7.0/style.css">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -159,7 +160,7 @@
     position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
     z-index: 50; color: #cfe0f5; font-size: 14px; text-align: center; padding: 30px; line-height: 1.8;
   }
-  /* 卖家制作后台：侧边半透明悬浮抽屉 */
+  /* 贺卡工作台：侧边半透明悬浮抽屉 */
   #adminPanel {
     position: absolute; top: 0; right: 0; bottom: 0; width: min(340px, 88vw); z-index: 60;
     background: rgba(12,18,32,.82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
@@ -235,8 +236,8 @@ window.addEventListener('unhandledrejection', function (e) {
   __showErr('异步错误: ' + ((e.reason && e.reason.message) || e.reason));
 });
 setTimeout(function () {
-  if (!window.__threeReady) __showErr('还在加载中，第一次打开稍慢，请稍等片刻');
-}, 60000);
+  if (!window.__threeReady) __showErr('3D 引擎加载超时，可能是 CDN 访问较慢或被拦截');
+}, 15000);
 </script>
 
 <!-- Three.js ESM 依赖映射 -->
@@ -262,8 +263,8 @@ setTimeout(function () {
       <button id="tutorialBtn" class="miniBtn">❓ 教程</button>
     </div>
     <div id="camStatus"></div>
-    <div id="camWrap" style="display: none;">
-      <video id="video" playsinline=""></video>
+    <div id="camWrap">
+      <video id="video" playsinline></video>
       <div id="camHud">
         <div id="hudZone"></div>
         <div id="hudLine"></div>
@@ -331,7 +332,6 @@ setTimeout(function () {
   <div id="fatal">3D 引擎加载失败，请检查网络后刷新页面。<br>本贺卡需要联网加载 Three.js 与手势识别组件。</div>
 </div>
 
-<script>window.__PRESET_PHOTOS__=[];window.__ENC_PHOTOS__="";window.__CARD_TITLE__="Merry Christmas";window.__CARD_SUB__="";window.__BUYER_BUILD__=false;</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -1456,7 +1456,7 @@ function circularTexture(img) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-// 把 dataURL 圆形裁剪后贴到第 index 颗球（卖家预览与买家成品共用同一条加载路径）
+// 把 dataURL 圆形裁剪后贴到第 index 颗球（工作台预览与分享版共用同一条加载路径）
 function applyPhotoDataUrl(index, dataUrl) {
   const o = ornaments[index];
   if (!o || !dataUrl) return Promise.resolve(false);
@@ -1505,21 +1505,12 @@ function restoreDefaultPhoto(index) {
   adminPhotos[index] = null;
 }
 
-// 买家成品加载：启动时若有预置照片数据则自动嵌入对应水晶球
-(async () => {
-  try {
-    const k = new URLSearchParams(location.hash.slice(1)).get('k');
-    if (!k || !window.__ENC_PHOTOS__) return;
-    const raw = Uint8Array.from(atob(window.__ENC_PHOTOS__), c => c.charCodeAt(0));
-    const keyBytes = Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
-    const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']);
-    const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv: raw.slice(0,12)}, cryptoKey, raw.slice(12));
-    const photos = JSON.parse(new TextDecoder().decode(plain));
-    photos.forEach((url, i) => { if (url && i < ORNAMENT_N) applyPhotoDataUrl(i, url); });
-  } catch(e) { console.warn('photo decrypt failed', e); }
-})();
+// 分享版加载：启动时若有预置照片数据则自动嵌入对应水晶球
+if (Array.isArray(window.__PRESET_PHOTOS__)) {
+  window.__PRESET_PHOTOS__.forEach((url, i) => { if (url && i < ORNAMENT_N) applyPhotoDataUrl(i, url); });
+}
 
-/* ---------------- 隐藏卖家工作台：仅 ?admin=0106 呼出 ---------------- */
+/* ---------------- 隐藏贺卡工作台：仅 ?admin=0106 呼出 ---------------- */
 // 缓存原始 HTML 源码（导出纯净成品用；file:// 下 fetch 失败则回退到 clone 清理）
 let SOURCE_HTML = null;
 try {
@@ -1561,8 +1552,8 @@ function buildAdminPanel() {
       + '</div>';
   }
   panel.innerHTML = '<div class="adClose" id="adClose">✕</div>'
-    + '<h3>🛠 卖家制作后台</h3>'
-    + '<div class="adSub">定制 9 颗水晶球照片 · 导出纯净买家成品<br>此面板仅你可见，买家打开不会显示</div>'
+    + '<h3>🛠 贺卡工作台</h3>'
+    + '<div class="adSub">放入 9 颗水晶球照片</div>'
     + '<label class="adFieldLabel" for="adTitle">封面主标题</label>'
     + '<input class="adInput" id="adTitle" type="text" maxlength="48" placeholder="Merry Christmas">'
     + '<label class="adFieldLabel" for="adSub">冬日寄语</label>'
@@ -1571,9 +1562,9 @@ function buildAdminPanel() {
     + '<input type="file" id="adBatchInput" accept="image/jpeg,image/png" multiple hidden>'
     + '<div class="adGrid">' + cells + '</div>'
     + '<input type="file" id="adSingleInput" accept="image/jpeg,image/png" hidden>'
-    + '<input class="adInput" id="adNick" type="text" placeholder="买家昵称（可选，如：小美）" maxlength="20">'
-    + '<button class="adBtn adWide adExportBtn" id="adExportBtn">📦 导出买家专属单文件 HTML</button>'
-    + '<div class="adTip">导出文件已内置照片，无需外链、永久有效；默认纯买家界面。<br>文件名示例：圣诞贺卡_小美.html</div>';
+    + '<input class="adInput" id="adNick" type="text" placeholder="朋友昵称（可选，如：小美）" maxlength="20">'
+    + '<button class="adBtn adWide adExportBtn" id="adExportBtn">📦 导出单文件 HTML</button>'
+    + '<div class="adTip">导出文件已内置照片，无需外链、永久有效；默认纯净分享界面。<br>提示：导出文件未部署成在线网页，直接发给他人打开（本地文件）时无法启用摄像头手势互动，需部署到 HTTPS 网页后才可使用。<br>文件名示例：圣诞贺卡_小美.html</div>';
   document.body.appendChild(panel);
 
   function updateThumb(i) {
@@ -1637,14 +1628,14 @@ function buildAdminPanel() {
   panel.querySelector('#adExportBtn').onclick = () => {
     let html = getSourceHtml();
     const preset = JSON.stringify(adminPhotos.map(u => u || null));
-    // 把自定义主标题/寄语与 9 张照片一并打包进买家成品
+    // 把自定义主标题/寄语与 9 张照片一并打包进分享版
     // 先 stringify 再对结果里的闭合标签转义：避免反斜杠被二次转义，浏览器解析后仍还原原文
     const jstr = s => JSON.stringify(String(s || '')).replace(/<\/script/gi, '<\\/script');
     const titleStr = jstr(adTitle.value || 'Merry Christmas');
     const subStr = jstr(adSub.value || '年年有冬·岁岁有你');
     const inject = '<script>window.__PRESET_PHOTOS__=' + preset
       + ';window.__CARD_TITLE__=' + titleStr + ';window.__CARD_SUB__=' + subStr
-      + ';window.__BUYER_BUILD__=false;<\/script>\n';
+      + ';window.__BUYER_BUILD__=true;<\/script>\n';
     const anchor = '<script type="module">\nimport * as THREE';
     if (html.indexOf(anchor) !== -1) html = html.replace(anchor, inject + anchor);
     else html = html.replace('<script type="module">', inject + '<script type="module">');
@@ -1660,8 +1651,8 @@ function buildAdminPanel() {
   return panel;
 }
 
-// 仅卖家环境初始化工作台（买家成品注入 __BUYER_BUILD__ 后彻底无后台）
-// 唯一呼出方式：查询参数严格匹配 ?admin=0106（防止买家误触点出后台）
+// 仅工作台环境初始化面板（分享版注入 __BUYER_BUILD__ 后彻底无面板）
+// 唯一呼出方式：查询参数严格匹配 ?admin=0106（防止误触点出工作台）
 if (!window.__BUYER_BUILD__) {
   buildAdminPanel();
   if (new URLSearchParams(window.location.search).get('admin') === '0106') {
@@ -2306,7 +2297,7 @@ function raycastCard(clientX, clientY) {
   raycaster.setFromCamera(mouseNdc, camera);
   return raycaster.intersectObjects([leftPage, rightPage], false).length > 0;
 }
-// 预置封面文字（卖家后台定制并注入买家成品时生效）：重绘 3D 封面纹理
+// 预置封面文字（工作台定制并注入分享版时生效）：重绘 3D 封面纹理
 if (typeof window.__CARD_TITLE__ === 'string' && window.__CARD_TITLE__) redrawCardCover(window.__CARD_TITLE__, null);
 if (typeof window.__CARD_SUB__ === 'string' && window.__CARD_SUB__) redrawCardCover(null, window.__CARD_SUB__);
 
@@ -2608,6 +2599,5 @@ tutorialMask.addEventListener('click', e => { if (e.target === tutorialMask) clo
 window.addEventListener('pagehide', stopCamera); // 离开页面时释放摄像头
 
 </script>
-
-
-</body></html>
+</body>
+</html>
