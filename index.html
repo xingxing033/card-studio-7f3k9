@@ -254,12 +254,13 @@ setTimeout(function () {
 <script src="https://registry.npmmirror.com/@mediapipe/camera_utils/0.3.1675466862/files/camera_utils.js" crossorigin="anonymous"></script>
 </head>
 <body>
+<audio id="bgmAudio" src="bgm.mp3" loop preload="auto"></audio>
 <div id="app">
 
   <div id="camBox">
     <div class="btnRow">
       <button id="camBtn" class="miniBtn">📷 开启手势</button>
-      <button id="musicBtn" class="miniBtn" title="背景钢琴音乐开关">🎵</button>
+      <button id="musicBtn" class="miniBtn" title="背景音乐开关">🎵</button>
       <button id="tutorialBtn" class="miniBtn">❓ 教程</button>
     </div>
     <div id="camStatus"></div>
@@ -2252,13 +2253,30 @@ function stopPiano() {
     pianoBus.musicGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
   }
 }
-// 开场轻触/祝福卡：柔和钢琴琶音，并顺带唤醒背景钢琴旋律（需用户手势解锁音频）
+/* ---------------- 背景音乐：同目录 bgm.mp3 循环播放（缺失或损坏时回退合成钢琴） ---------------- */
+const bgmAudio = $('bgmAudio');
+bgmAudio.volume = 0.72;
+let bgmFailed = false;
+bgmAudio.addEventListener('error', () => { bgmFailed = true; });
+function startBgm() {
+  if (!musicOn) return;
+  if (bgmFailed) { startPiano(); return; }
+  const p = bgmAudio.play();
+  if (p && typeof p.catch === 'function') {
+    p.catch(() => {
+      if (bgmAudio.error || bgmAudio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+        bgmFailed = true; startPiano();
+      }
+    });
+  }
+}
+function stopBgm() {
+  bgmAudio.pause();
+  stopPiano();
+}
+// 开场轻触/祝福卡：借用户手势唤醒背景音乐（浏览器自动播放策略要求）
 function playBells() {
-  const ctx = ensureAudio();
-  if (!ctx) return;
-  if (musicOn) startPiano();
-  const t = ctx.currentTime + 0.02;
-  ['C5', 'E5', 'G5'].forEach((n, k) => pianoNote(n, t + k * 0.11, 1.4, 0.5, false));
+  if (musicOn) startBgm();
 }
 
 // 极轻脆的八音盒星尘音：两颗高音铃，短促清亮不扰人
@@ -2583,12 +2601,12 @@ camBtn.addEventListener('click', () => {
   if (camRunning) { stopCamera(); camStatus.textContent = HINT_TEXT; }
   else startCamera();
 });
-// 背景钢琴音乐一键开关：🎵 播放 / 🔇 静音
+// 背景音乐一键开关：🎵 播放 / 🔇 静音
 musicBtn.addEventListener('click', () => {
   musicOn = !musicOn;
   musicBtn.textContent = musicOn ? '🎵' : '🔇';
   musicBtn.classList.toggle('muted', !musicOn);
-  if (musicOn) startPiano(); else stopPiano();
+  if (musicOn) startBgm(); else stopBgm();
 });
 // 手势互动指南：按钮打开，点遮罩层空白处或「我知道了」关闭
 function openTutorial() { tutorialMask.classList.add('open'); }
